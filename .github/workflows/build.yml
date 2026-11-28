@@ -1,0 +1,101 @@
+name: Build Hermes Light
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Upstream stable tag (empty = latest release)'
+        required: false
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: hermes-light-release
+  cancel-in-progress: false
+jobs:
+  resolve:
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.resolve.outputs.tag }}
+      commit: ${{ steps.resolve.outputs.commit }}
+      claim: ${{ steps.resolve.outputs.claim }}
+      claim_object: ${{ steps.resolve.outputs.claim_object }}
+      skip: ${{ steps.resolve.outputs.skip }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Resolve upstream release and existing assets
+        id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.tag }}
+          DEST_REPO: ${{ github.repository }}
+        run: python3 scripts/resolve.py
+  build:
+    needs: resolve
+    if: needs.resolve.outputs.skip != 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            artifact: macos-arm64
+          - runner: ubuntu-24.04
+            artifact: linux-x64
+          - runner: ubuntu-24.04-arm
+            artifact: linux-arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: NousResearch/hermes-agent
+          ref: ${{ needs.resolve.outputs.commit }}
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libx11-dev libxi-dev libfuse2t64
+      - name: Build Light
+        env:
+          RELEASE_CLAIM_TAG: ${{ needs.resolve.outputs.claim }}
+          RELEASE_CLAIM_OBJECT: ${{ needs.resolve.outputs.claim_object }}
+          RELEASE_TAG: ${{ needs.resolve.outputs.tag }}
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: python3 scripts/bundles/desktop.py --tag "$RELEASE_TAG" --variant light
+      - name: Collect installers
+        env:
+          RELEASE_TAG: ${{ needs.resolve.outputs.tag }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/installers"
+          find apps/desktop/release -maxdepth 1 -type f \( -name 'HermesLight-*.dmg' -o -name 'HermesLight-*.zip' -o -name 'HermesLight-*.AppImage' \) -exec cp {} "$RUNNER_TEMP/installers/" \;
+          test "$(find "$RUNNER_TEMP/installers" -type f | wc -l | tr -d ' ')" -ge 1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ runner.temp }}/installers/*
+          if-no-files-found: error
+  publish:
+    needs: [resolve, build]
+    if: needs.resolve.outputs.skip != 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          path: installers
+          merge-multiple: true
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.resolve.outputs.tag }}
+          COMMIT: ${{ needs.resolve.outputs.commit }}
+        run: |
+          cd installers
+          sha256sum * > SHA256SUMS
+          printf 'Unofficial Hermes Light builds. Upstream: https://github.com/NousResearch/hermes-agent/releases/tag/%s\n\nSource commit: %s\n\nmacOS builds are not notarized. Updates are installed manually.\n' "$TAG" "$COMMIT" > "$RUNNER_TEMP/release-notes.md"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --draft --title "Hermes Light $TAG" --notes-file "$RUNNER_TEMP/release-notes.md"
+          fi
+          gh release upload "$TAG" ./* --clobber
+          gh release edit "$TAG" --draft=false
