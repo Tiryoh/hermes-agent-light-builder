@@ -6,6 +6,8 @@ This project is not affiliated with Nous Research.
 
 ## Usage
 
+### GitHub Actions
+
 1. Run **Actions → Build Hermes Light → Run workflow**.
 2. Leave `tag` empty for the latest stable release, or enter a published tag such as `v0.23.3`.
 
@@ -14,6 +16,39 @@ Workflow behavior:
 - If all expected assets are already present, the workflow skips the build.
 - Incomplete releases are rebuilt and their assets are replaced.
 - The workflow creates a release and tag in this repository and records the upstream commit in the release notes.
+
+### Local build
+
+Requirements:
+
+- Python 3 and `git`
+- macOS or Linux
+- On Ubuntu/Debian, install the Linux build dependencies:
+
+  ```bash
+  sudo apt-get update && sudo apt-get install -y libx11-dev libxi-dev libfuse2t64
+  ```
+
+- Optional: authenticated `gh` CLI or `GH_TOKEN` to avoid GitHub API rate limits.
+
+Run the local build script:
+
+```bash
+# Build the latest published stable release
+python3 scripts/build_local.py
+
+# Build a specific published stable tag
+python3 scripts/build_local.py --tag v0.23.6
+
+# Resolve upstream metadata without building
+python3 scripts/build_local.py --resolve-only
+```
+
+Local build output and options:
+
+- Installers and `SHA256SUMS` are written to `dist/<tag>/` (override with `--output-dir`).
+- Upstream checkout, job files, and toolchains are cached under `.local-build/` (override with `--work-dir`, or pass `--clean` to clear previous build outputs).
+- Builds produce installers for the current host platform only (`dmg`/`zip` on macOS, `AppImage` on Linux).
 
 ## Notes
 
