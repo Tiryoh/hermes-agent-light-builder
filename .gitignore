@@ -1,1 +1,5 @@
 /apps/desktop/
+/.local-build/
+/dist/
+__pycache__/
+*.py[cod]
