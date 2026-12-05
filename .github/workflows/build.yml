@@ -93,9 +93,24 @@ jobs:
         run: |
           cd installers
           sha256sum * > SHA256SUMS
-          printf 'Unofficial Hermes Light builds. Upstream: https://github.com/NousResearch/hermes-agent/releases/tag/%s\n\nSource commit: %s\n\nmacOS builds are not notarized. Updates are installed manually.\n' "$TAG" "$COMMIT" > "$RUNNER_TEMP/release-notes.md"
+          {
+            printf 'Unofficial Hermes Light builds. Upstream: https://github.com/NousResearch/hermes-agent/releases/tag/%s\n\nSource commit: %s\n\n' "$TAG" "$COMMIT"
+            cat <<'EOF'
+          Updates are installed manually.
+
+          ### macOS Note
+
+          macOS builds are unsigned and not notarized. If you require signed and notarized builds, please wait for official upstream releases.
+
+          If macOS says `"Hermes Light" is damaged and can't be opened`, copy `Hermes Light.app` to `/Applications` and run:
+
+          ```bash
+          xattr -cr "/Applications/Hermes Light.app"
+          ```
+          EOF
+          } > "$RUNNER_TEMP/release-notes.md"
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" --draft --title "Hermes Light $TAG" --notes-file "$RUNNER_TEMP/release-notes.md"
           fi
           gh release upload "$TAG" ./* --clobber
-          gh release edit "$TAG" --draft=false
+          gh release edit "$TAG" --draft=false --notes-file "$RUNNER_TEMP/release-notes.md"

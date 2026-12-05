@@ -4,6 +4,20 @@ Unofficial macOS Apple Silicon and Linux x64/ARM64 Light builds from published u
 
 This project is not affiliated with Nous Research.
 
+## Installing on macOS
+
+This project only automates building unofficial installers and does not sign or notarize macOS binaries. If you require signed and notarized builds, please wait for official upstream releases.
+
+Because the macOS builds are unsigned and not notarized, Gatekeeper may show:
+
+> "Hermes Light" is damaged and can't be opened. You should move it to the Trash.
+
+After copying `Hermes Light.app` to `/Applications`, clear the quarantine attribute in Terminal:
+
+```bash
+xattr -cr "/Applications/Hermes Light.app"
+```
+
 ## Usage
 
 ### GitHub Actions
@@ -53,7 +67,7 @@ Local build output and options:
 ## Notes
 
 - The tag in this repository identifies the builder revision, not the upstream commit.
-- Installers are unsigned or ad-hoc signed, and macOS builds are not notarized.
+- Installers are unsigned or ad-hoc signed, and macOS builds are not notarized (see [Installing on macOS](#installing-on-macos)).
 - Updates are manual; the upstream application may still attempt to start a local backend.
 
 ## Upstream contract & permissions
