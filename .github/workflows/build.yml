@@ -21,7 +21,7 @@ jobs:
       claim_object: ${{ steps.resolve.outputs.claim_object }}
       skip: ${{ steps.resolve.outputs.skip }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@v7 # GitHub official
       - name: Resolve upstream release and existing assets
         id: resolve
         env:
@@ -44,7 +44,7 @@ jobs:
             artifact: linux-arm64
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@v7 # GitHub official
         with:
           repository: NousResearch/hermes-agent
           ref: ${{ needs.resolve.outputs.commit }}
@@ -68,7 +68,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/installers"
           find apps/desktop/release -maxdepth 1 -type f \( -name 'HermesLight-*.dmg' -o -name 'HermesLight-*.zip' -o -name 'HermesLight-*.AppImage' \) -exec cp {} "$RUNNER_TEMP/installers/" \;
           test "$(find "$RUNNER_TEMP/installers" -type f | wc -l | tr -d ' ')" -ge 1
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@v7 # GitHub official
         with:
           name: ${{ matrix.artifact }}
           path: ${{ runner.temp }}/installers/*
@@ -80,7 +80,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - uses: actions/download-artifact@v8 # GitHub official
         with:
           path: installers
           merge-multiple: true
